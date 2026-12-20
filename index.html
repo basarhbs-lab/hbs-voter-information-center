@@ -15,8 +15,10 @@ function chunks(text,page,file,col){
  let s=(text||"").replace(/\\r/g,"").trim();
  if(!s)return [];
  // Split a three-column OCR result into individual voter records at each voter-number label.
- let parts=s.split(/(?=ভোটার\\s*নং\\s*[:：]?|ভোটার\\s*নম্বর\\s*[:：]?)/i).map(x=>x.trim()).filter(x=>x.length>25);
+ let parts=s.split(/(?=ভোটার\s*(?:নং|নম্বর)\s*[:：]?)/i).map(x=>x.trim()).filter(x=>x.length>25);
  if(parts.length<=1) return [{text:s,page,file,col,serial:""}];
+ // Drop the column heading before the first voter record; keep each voter-number section separate.
+ if(parts.length>1 && !/ভোটার\s*(?:نং|নং|নম্বর)/i.test(parts[0])) parts.shift();
  return parts.map((t,i)=>({text:t,page,file,col,serial:String(i+1)}));
 }
 function esc(s){return s.replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]))}
