@@ -16,3 +16,7 @@
 
 ## Privacy
 এই repository public। এখানে কোনো আসল ভোটার PDF, ভোটারের ব্যক্তিগত তথ্য, password, API key বা database export commit করবেন না। বাস্তব ভোটার তথ্য ব্যবহারের আগে অনুমোদিত উৎস, আইনগত ভিত্তি, private storage, login/access control এবং audit log স্থাপন করতে হবে।
+
+
+## প্রকাশনা
+GitHub Pages-এর Source হিসেবে GitHub Actions নির্বাচন করা হয়েছে। `.github/workflows/pages.yml` দিয়ে `main` branch-এর পরিবর্তন স্বয়ংক্রিয়ভাবে প্রকাশ করা হবে।
