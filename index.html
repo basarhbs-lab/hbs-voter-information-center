@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123d73">
+<title>HBS ভোটার তথ্য কেন্দ্র</title>
+<style>
+:root{--blue:#123d73;--blue2:#1769aa;--bg:#f3f7fc;--ink:#172b45;--muted:#63748a;--line:#dce6f1}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans Bengali",sans-serif}
+header{background:linear-gradient(130deg,#102e59,#1769aa);color:white;padding:24px 16px 28px;text-align:center}
+header h1{font-size:23px;margin:0 0 5px}header p{margin:0;opacity:.88;font-size:13px}
+main{max-width:850px;margin:18px auto;padding:0 13px}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:17px;margin-bottom:14px;box-shadow:0 5px 18px #173b6410}
+h2{font-size:17px;margin:0 0 12px}.upload{border:2px dashed #9bb5d2;border-radius:12px;padding:20px;text-align:center;background:#f8fbff}
+input[type=file]{max-width:100%;margin:8px auto}input[type=search]{width:100%;padding:14px;border:1px solid #b9c9db;border-radius:11px;font-size:17px;outline-color:var(--blue2)}
+button{border:0;background:var(--blue2);color:white;padding:12px 18px;border-radius:10px;font-size:15px;font-weight:650;margin-top:10px}
+button:disabled{opacity:.45}.hint{font-size:12px;color:var(--muted);line-height:1.6}.status{margin-top:10px;font-size:13px;color:var(--muted)}
+.result{border:1px solid var(--line);border-radius:12px;padding:13px;margin:10px 0;background:#fff}
+.result strong{display:block;color:var(--blue);margin-bottom:5px}.result p{font-size:13px;line-height:1.65;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.tag{display:inline-block;background:#eaf3ff;color:#15518b;border-radius:20px;padding:3px 9px;font-size:11px;margin:3px}
+footer{text-align:center;color:#718096;font-size:12px;padding:12px 10px 25px}
+</style>
+</head>
+<body>
+<header><h1>HBS ভোটার তথ্য কেন্দ্র</h1><p>PDF থেকে তথ্য পড়ুন এবং পাওয়া লেখা খুঁজুন</p></header>
+<main>
+<section class="panel">
+<h2>১. ভোটার তালিকার PDF আপলোড</h2>
+<div class="upload"><div>📄 PDF ফাইল নির্বাচন করুন</div><input id="pdfFile" type="file" accept="application/pdf"><div class="hint">ফাইলটি এই ব্রাউজারেই পড়া হবে; এই প্রাথমিক সংস্করণে সার্ভারে আপলোড করা হয় না।</div></div>
+<div id="status" class="status">এখনো কোনো PDF নির্বাচন করা হয়নি।</div>
+</section>
+<section class="panel">
+<h2>২. ভোটার তথ্য খুঁজুন</h2>
+<input id="query" type="search" placeholder="নাম, পিতা/মাতার নাম বা যে কোনো তথ্য লিখুন…" autocomplete="off">
+<button id="searchBtn" disabled>সার্চ করুন</button>
+<div id="count" class="status">PDF পড়ার পর সার্চ করতে পারবেন।</div>
+<div id="results"></div>
+</section>
+<section class="panel">
+<h2>গুরুত্বপূর্ণ</h2>
+<p class="hint">এটি প্রথম পরীক্ষামূলক সংস্করণ। বর্তমানে PDF-এর ভেতরে নির্বাচনযোগ্য লেখা থাকলে তা পড়তে ও মেলানো লেখা দেখাতে পারে। স্ক্যান করা ছবি-PDF-এর বাংলা OCR এবং নির্ভুল এক-ভোটার-এক-কার্ড তৈরি এখনো যুক্ত হয়নি। ফলাফলকে সরকারি/যাচাইকৃত তথ্য হিসেবে ব্যবহার করবেন না। ভোটার তালিকার তথ্য সংবেদনশীল—অনুমোদিত তথ্য ও সীমিত প্রবেশাধিকার বজায় রাখুন।</p>
+</section>
+</main>
+<footer>প্রতিষ্ঠাতা ও প্রশাসক: মোঃ বাশার বিশ্বাস</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+let pages=[];
+const fileInput=document.getElementById('pdfFile'),statusEl=document.getElementById('status'),queryEl=document.getElementById('query'),searchBtn=document.getElementById('searchBtn'),resultsEl=document.getElementById('results'),countEl=document.getElementById('count');
+function norm(s){return (s||'').toLocaleLowerCase('bn').replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/\s+/g,' ').trim()}
+fileInput.addEventListener('change',async()=>{
+ const f=fileInput.files[0]; if(!f)return;
+ pages=[];resultsEl.innerHTML='';searchBtn.disabled=true;statusEl.textContent='PDF পড়া হচ্ছে…';
+ try{
+  const bytes=await f.arrayBuffer(),pdf=await pdfjsLib.getDocument({data:bytes}).promise;
+  for(let n=1;n<=pdf.numPages;n++){
+   const page=await pdf.getPage(n),tc=await page.getTextContent();
+   const text=tc.items.map(x=>x.str).join(' ').replace(/\s+/g,' ').trim();
+   pages.push({page:n,text});
+   statusEl.textContent='পৃষ্ঠা পড়া হচ্ছে: '+n+' / '+pdf.numPages;
+  }
+  const chars=pages.reduce((a,p)=>a+p.text.length,0);
+  statusEl.textContent='PDF পড়া শেষ: '+pdf.numPages+' পৃষ্ঠা। '+(chars?'লেখা পাওয়া গেছে ('+chars+' অক্ষর)।':'নির্বাচনযোগ্য লেখা পাওয়া যায়নি—সম্ভবত স্ক্যান করা PDF; OCR প্রয়োজন।');
+  searchBtn.disabled=!chars;countEl.textContent=chars?'এখন নাম বা অন্য তথ্য লিখে সার্চ করুন।':'এই PDF-এ টেক্সট পাওয়া যায়নি।';
+ }catch(e){statusEl.textContent='PDF পড়া যায়নি। ফাইলটি ঠিক আছে কি না দেখুন।';console.error(e)}
+});
+searchBtn.addEventListener('click',()=>{
+ const q=norm(queryEl.value);resultsEl.innerHTML='';
+ if(!q){countEl.textContent='সার্চ করার জন্য কিছু লিখুন।';return}
+ const hits=pages.filter(p=>norm(p.text).includes(q));
+ countEl.textContent='মিল পাওয়া পৃষ্ঠা: '+hits.length;
+ if(!hits.length){resultsEl.innerHTML='<p class="hint">কোনো মিল পাওয়া যায়নি। বানান বা অন্যভাবে লিখে চেষ্টা করুন।</p>';return}
+ hits.forEach(p=>{
+  const card=document.createElement('article');card.className='result';
+  const title=document.createElement('strong');title.textContent='PDF পৃষ্ঠা '+p.page;
+  const body=document.createElement('p');body.textContent=p.text;
+  card.append(title,body);resultsEl.append(card);
+ });
+});
+queryEl.addEventListener('keydown',e=>{if(e.key==='Enter')searchBtn.click()});
+</script>
+</body>
+</html>
